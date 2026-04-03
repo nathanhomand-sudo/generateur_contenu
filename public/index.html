@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Générateur de Contenu IA</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f13;
+      --surface: #1a1a24;
+      --surface2: #22222f;
+      --border: #2e2e42;
+      --accent: #7c6af7;
+      --accent-glow: rgba(124, 106, 247, 0.2);
+      --text: #e8e8f0;
+      --text-muted: #8888aa;
+      --success: #4ade80;
+      --radius: 14px;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 48px 20px 80px;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 48px;
+    }
+    .header h1 {
+      font-size: clamp(28px, 5vw, 42px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      background: linear-gradient(135deg, #e8e8f0 0%, var(--accent) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 12px;
+    }
+    .header p {
+      color: var(--text-muted);
+      font-size: 16px;
+      line-height: 1.6;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 700px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 36px;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.5);
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    textarea {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-size: 15px;
+      font-family: inherit;
+      padding: 14px 16px;
+      resize: vertical;
+      min-height: 90px;
+      outline: none;
+      line-height: 1.6;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      margin-bottom: 28px;
+    }
+    textarea::placeholder { color: var(--text-muted); }
+    textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .formats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+    .format-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 16px 10px;
+      background: var(--surface2);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: all 0.15s;
+      user-select: none;
+    }
+    .format-btn:hover { border-color: rgba(124,106,247,0.5); }
+    .format-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-glow);
+    }
+    .format-btn .icon { font-size: 22px; }
+    .format-btn .name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .format-btn.active .name { color: #b4aaff; }
+    .format-btn .desc {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-align: center;
+      line-height: 1.4;
+    }
+
+    .btn-generer {
+      width: 100%;
+      padding: 15px;
+      background: linear-gradient(135deg, var(--accent), #9f7aea);
+      color: white;
+      font-size: 15px;
+      font-weight: 700;
+      font-family: inherit;
+      border: none;
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 0.01em;
+    }
+    .btn-generer:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 30px rgba(124,106,247,0.4);
+    }
+    .btn-generer:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+    .spinner {
+      display: none;
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin: 0 auto;
+    }
+    .btn-generer.loading .label { display: none; }
+    .btn-generer.loading .spinner { display: block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .divider { height: 1px; background: var(--border); margin: 28px 0; }
+
+    .output-section { display: none; }
+    .output-section.visible { display: block; }
+
+    .output-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .format-tag {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #b4aaff;
+      background: var(--accent-glow);
+      border: 1px solid rgba(124,106,247,0.3);
+      padding: 4px 10px;
+      border-radius: 100px;
+    }
+    .btn-copier {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-copier:hover { border-color: var(--accent); color: var(--text); }
+    .btn-copier.copie { border-color: var(--success); color: var(--success); }
+
+    .output-box {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      font-size: 14.5px;
+      line-height: 1.8;
+      white-space: pre-wrap;
+      word-break: break-word;
+      min-height: 100px;
+    }
+    .cursor {
+      display: inline-block;
+      width: 2px;
+      height: 1em;
+      background: var(--accent);
+      vertical-align: text-bottom;
+      animation: blink 0.9s steps(1) infinite;
+      margin-left: 1px;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+    .char-count {
+      margin-top: 8px;
+      text-align: right;
+      font-size: 12px;
+      color: var(--text-muted);
+      display: none;
+    }
+    .char-count.depasse { color: #f87171; }
+
+    .erreur {
+      background: rgba(248,113,113,0.1);
+      border: 1px solid rgba(248,113,113,0.3);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      color: #f87171;
+      font-size: 14px;
+      margin-top: 16px;
+      display: none;
+    }
+    .erreur.visible { display: block; }
+
+    @media (max-width: 500px) {
+      .card { padding: 24px 16px; }
+      .formats { grid-template-columns: 1fr; }
+      .format-btn { flex-direction: row; }
+      .format-btn .desc { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="header">
+    <h1>Générateur de Contenu IA</h1>
+    <p>Créez du contenu adapté à chaque réseau social en quelques secondes.</p>
+  </header>
+
+  <main class="card">
+
+    <label for="sujet">Sujet ou idée</label>
+    <textarea id="sujet" placeholder="Ex : Les bienfaits du travail en deep focus pour les développeurs…"></textarea>
+
+    <label>Format</label>
+    <div class="formats">
+      <button class="format-btn active" data-format="linkedin">
+        <span class="icon">💼</span>
+        <span class="name">LinkedIn</span>
+        <span class="desc">Post professionnel engageant</span>
+      </button>
+      <button class="format-btn" data-format="twitter">
+        <span class="icon">𝕏</span>
+        <span class="name">Twitter / X</span>
+        <span class="desc">Tweet &lt; 280 caractères</span>
+      </button>
+      <button class="format-btn" data-format="produit">
+        <span class="icon">🛍️</span>
+        <span class="name">Produit</span>
+        <span class="desc">Description e-commerce SEO</span>
+      </button>
+    </div>
+
+    <button class="btn-generer" id="btnGenerer" onclick="generer()">
+      <span class="label">✦ Générer</span>
+      <span class="spinner"></span>
+    </button>
+
+    <div class="erreur" id="erreur"></div>
+
+    <div class="output-section" id="outputSection">
+      <div class="divider"></div>
+      <div class="output-header">
+        <span class="format-tag" id="formatTag">LinkedIn</span>
+        <button class="btn-copier" id="btnCopier" onclick="copier()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <rect x="9" y="9" width="13" height="13" rx="2"/>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+          </svg>
+          Copier
+        </button>
+      </div>
+      <div class="output-box" id="outputBox"></div>
+      <div class="char-count" id="charCount"></div>
+    </div>
+
+  </main>
+
+  <script>
+    let formatActif = "linkedin";
+    let texteComplet = "";
+
+    const formatLabels = {
+      linkedin: "LinkedIn",
+      twitter: "Twitter / X",
+      produit: "Description Produit"
+    };
+
+    document.querySelectorAll(".format-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".format-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        formatActif = btn.dataset.format;
+      });
+    });
+
+    async function generer() {
+      const sujet = document.getElementById("sujet").value.trim();
+      const btn = document.getElementById("btnGenerer");
+      const erreurEl = document.getElementById("erreur");
+      const outputSection = document.getElementById("outputSection");
+      const outputBox = document.getElementById("outputBox");
+      const formatTag = document.getElementById("formatTag");
+      const charCount = document.getElementById("charCount");
+
+      erreurEl.classList.remove("visible");
+
+      if (!sujet) {
+        erreurEl.textContent = "Veuillez entrer un sujet.";
+        erreurEl.classList.add("visible");
+        return;
+      }
+
+      texteComplet = "";
+      outputSection.classList.add("visible");
+      outputBox.innerHTML = '<span class="cursor"></span>';
+      charCount.style.display = "none";
+      formatTag.textContent = formatLabels[formatActif];
+
+      btn.classList.add("loading");
+      btn.disabled = true;
+
+      try {
+        const response = await fetch("/api/generer", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sujet, format: formatActif })
+        });
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          const chunk = decoder.decode(value, { stream: true });
+          for (const line of chunk.split("\n")) {
+            if (!line.startsWith("data: ")) continue;
+            try {
+              const data = JSON.parse(line.slice(6));
+              if (data.erreur) throw new Error(data.erreur);
+              if (data.text) {
+                texteComplet += data.text;
+                outputBox.innerHTML = echapper(texteComplet) + '<span class="cursor"></span>';
+              }
+              if (data.done) {
+                outputBox.textContent = texteComplet;
+                afficherCompteur();
+              }
+            } catch (e) {
+              if (e.message !== "Unexpected end of JSON input") throw e;
+            }
+          }
+        }
+      } catch (err) {
+        erreurEl.textContent = err.message || "Une erreur est survenue.";
+        erreurEl.classList.add("visible");
+        outputSection.classList.remove("visible");
+      } finally {
+        btn.classList.remove("loading");
+        btn.disabled = false;
+      }
+    }
+
+    function afficherCompteur() {
+      const charCount = document.getElementById("charCount");
+      if (formatActif === "twitter") {
+        const len = texteComplet.length;
+        charCount.style.display = "block";
+        charCount.textContent = `${len} / 280 caractères`;
+        charCount.className = "char-count" + (len > 280 ? " depasse" : "");
+      }
+    }
+
+    function copier() {
+      if (!texteComplet) return;
+      navigator.clipboard.writeText(texteComplet).then(() => {
+        const btn = document.getElementById("btnCopier");
+        btn.classList.add("copie");
+        btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Copié !`;
+        setTimeout(() => {
+          btn.classList.remove("copie");
+          btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copier`;
+        }, 2000);
+      });
+    }
+
+    function echapper(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/\n/g, "<br>");
+    }
+
+    document.getElementById("sujet").addEventListener("keydown", e => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") generer();
+    });
+  </script>
+
+</body>
+</html>
